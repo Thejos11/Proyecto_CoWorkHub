@@ -1,0 +1,68 @@
+package com.coworkhub.controller;
+
+import com.coworkhub.dto.CatalogDtos;
+import com.coworkhub.service.LocationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/sedes")
+@Tag(name = "Sedes", description = "Catálogo de sedes (RF-01)")
+public class LocationController {
+
+    private final LocationService locationService;
+
+    public LocationController(LocationService locationService) {
+        this.locationService = locationService;
+    }
+
+    @GetMapping
+    @Operation(summary = "Lista las sedes")
+    public List<CatalogDtos.LocationResponse> findAll() {
+        return locationService.findAll();
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Consulta una sede")
+    public CatalogDtos.LocationResponse findById(@PathVariable Long id) {
+        return locationService.findById(id);
+    }
+
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Crea una sede (solo ADMIN)")
+    public CatalogDtos.LocationResponse create(@Valid @RequestBody CatalogDtos.LocationRequest request) {
+        return locationService.create(request);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Actualiza una sede (solo ADMIN)")
+    public CatalogDtos.LocationResponse update(@PathVariable Long id,
+                                               @Valid @RequestBody CatalogDtos.LocationRequest request) {
+        return locationService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Elimina una sede sin salas (solo ADMIN, RN-12)")
+    public void delete(@PathVariable Long id) {
+        locationService.delete(id);
+    }
+}
