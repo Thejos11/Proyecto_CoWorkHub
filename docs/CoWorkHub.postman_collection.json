@@ -492,7 +492,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"memberId\":{{chargeMemberId}},\"roomId\":1,\"startTime\":\"{{start5}}\",\"endTime\":\"{{end5}}\",\"attendees\":2,\"services\":[]}"
+              "raw": "{\"memberId\":{{chargeMemberId}},\"roomId\":2,\"startTime\":\"{{start5}}\",\"endTime\":\"{{end5}}\",\"attendees\":2,\"services\":[]}"
             },
             "url": "{{baseUrl}}/api/reservas"
           }
@@ -534,7 +534,7 @@
                   "const pad = n => String(n).padStart(2, '0');",
                   "const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;",
                   "const start = new Date(Date.now() + 75 * 60000);",
-                  "const end = new Date(start.getTime() + 2 * 3600000);",
+                  "const end = new Date(start.getTime() + 30 * 60000);",
                   "pm.collectionVariables.set('start1h', fmt(start));",
                   "pm.collectionVariables.set('end1h', fmt(end));"
                 ]
@@ -559,7 +559,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"memberId\":1,\"roomId\":5,\"startTime\":\"{{start1h}}\",\"endTime\":\"{{end1h}}\",\"attendees\":1,\"services\":[]}"
+              "raw": "{\"memberId\":1,\"roomId\":1,\"startTime\":\"{{start1h}}\",\"endTime\":\"{{end1h}}\",\"attendees\":2,\"services\":[]}"
             },
             "url": "{{baseUrl}}/api/reservas"
           }

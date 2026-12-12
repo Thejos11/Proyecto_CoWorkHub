@@ -381,6 +381,8 @@ curl "http://localhost:8080/api/miembros/1/consumo-mensual?mes=2026-12" \
 
 Resultados esperados de los escenarios críticos: `201` al crear una reserva válida, `409` con `codigo: "RN-01"` al cruzar horarios, `409` con `codigo: "RN-08"` al cancelar con menos de 2 h, `403` al consultar datos ajenos como MEMBER y `401` sin token.
 
+Además de las 23 pruebas unitarias (`mvn test`), se ejecutó una validación de extremo a extremo con la aplicación arrancada sobre una base de datos en memoria compatible con MySQL: 24 comprobaciones sobre autenticación, datos iniciales, los 14 escenarios de aceptación y consultas de consumo. Todas finalizaron correctamente, incluida la cancelación con 36 h (cargo 0), la cancelación con ~5 h (50 % de la tarifa de sala), el rechazo por RN-08 y la creación simultánea de dos reservas idénticas (una `201` y otra `409` con RN-01).
+
 ---
 
 ## 15. Estructura del proyecto
