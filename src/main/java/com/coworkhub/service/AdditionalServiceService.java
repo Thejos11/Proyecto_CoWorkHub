@@ -9,8 +9,12 @@ import com.coworkhub.exception.NotFoundException;
 import com.coworkhub.repository.AdditionalServiceRepository;
 import com.coworkhub.repository.BookingItemRepository;
 import org.springframework.data.domain.Sort;
+import com.coworkhub.domain.BookingStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
 
 import java.util.List;
 
@@ -19,11 +23,14 @@ public class AdditionalServiceService {
 
     private final AdditionalServiceRepository serviceRepository;
     private final BookingItemRepository bookingItemRepository;
+    private final Clock clock;
 
     public AdditionalServiceService(AdditionalServiceRepository serviceRepository,
-                                    BookingItemRepository bookingItemRepository) {
+                                    BookingItemRepository bookingItemRepository,
+                                    Clock clock) {
         this.serviceRepository = serviceRepository;
         this.bookingItemRepository = bookingItemRepository;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -65,8 +72,11 @@ public class AdditionalServiceService {
     @Transactional
     public void delete(Long id) {
         AdditionalService service = getEntity(id);
-        if (bookingItemRepository.existsByServiceId(id)) {
-            throw new BusinessRuleException("RN-12", "No se puede eliminar un servicio usado en reservas");
+        if (bookingItemRepository.existsActiveFutureByServiceId(id,
+                List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED),
+                LocalDateTime.now(clock))) {
+            throw new BusinessRuleException("RN-12",
+                    "No se puede eliminar un servicio usado en reservas activas futuras");
         }
         serviceRepository.delete(service);
     }

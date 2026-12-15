@@ -4,6 +4,7 @@ import com.coworkhub.domain.Location;
 import com.coworkhub.dto.ApiMapper;
 import com.coworkhub.dto.CatalogDtos;
 import com.coworkhub.exception.BusinessRuleException;
+import com.coworkhub.exception.DuplicateResourceException;
 import com.coworkhub.exception.NotFoundException;
 import com.coworkhub.repository.LocationRepository;
 import com.coworkhub.repository.RoomRepository;
@@ -39,6 +40,9 @@ public class LocationService {
     @Transactional
     public CatalogDtos.LocationResponse create(CatalogDtos.LocationRequest request) {
         validateHours(request);
+        if (locationRepository.existsByNameIgnoreCase(request.name().trim())) {
+            throw new DuplicateResourceException("Ya existe una sede con ese nombre");
+        }
         Location location = new Location();
         apply(location, request);
         return ApiMapper.toLocation(locationRepository.save(location));
@@ -47,6 +51,9 @@ public class LocationService {
     @Transactional
     public CatalogDtos.LocationResponse update(Long id, CatalogDtos.LocationRequest request) {
         validateHours(request);
+        if (locationRepository.existsByNameIgnoreCaseAndIdNot(request.name().trim(), id)) {
+            throw new DuplicateResourceException("Ya existe una sede con ese nombre");
+        }
         Location location = getEntity(id);
         apply(location, request);
         return ApiMapper.toLocation(locationRepository.save(location));

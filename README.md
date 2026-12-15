@@ -1,4 +1,4 @@
-# CoWorkHub
+﻿# CoWorkHub
 
 Aplicación web para la **gestión de una red de coworking**. Permite administrar sedes, salas, equipamientos, planes de membresía, servicios adicionales, miembros, disponibilidad y reservas. El backend es una **API REST con Spring Boot** y el frontend es una aplicación **HTML, CSS y JavaScript** servida por el mismo proyecto. La base de datos es **MySQL 8**.
 
@@ -133,10 +133,10 @@ El archivo `src/main/resources/migration.sql` contiene los mismos datos y se inc
 
 ### Perfil local alternativo
 
-Para un MySQL en el puerto `3308` existe `src/main/resources/application-local.properties`:
+Para un MySQL en el puerto `3307` existe `src/main/resources/application-local.properties`:
 
 ```properties
-spring.datasource.url=jdbc:mysql://localhost:3308/coworkhub?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+spring.datasource.url=jdbc:mysql://localhost:3307/coworkhub?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
 spring.datasource.username=coworkhub
 spring.datasource.password=coworkhub
 ```
@@ -197,7 +197,7 @@ El frontend no necesita un servidor aparte: Spring Boot sirve `src/main/resource
 mvn test
 ```
 
-Las **23 pruebas unitarias** cubren el cálculo de costos, las reglas de reservas, las cancelaciones, la autorización y el manejo uniforme de errores.
+Las **29 pruebas unitarias** cubren el cálculo de costos, las reglas de reservas, las cancelaciones, la autorización y el manejo uniforme de errores.
 
 ---
 
@@ -648,7 +648,7 @@ Resultados esperados de los escenarios críticos:
 
 Validación realizada:
 
-- **23 pruebas unitarias** con `mvn test`, sin fallos.
+- **29 pruebas unitarias** con `mvn test`, sin fallos.
 - **25 comprobaciones de extremo a extremo contra MySQL**, sin fallos, cubriendo autenticación, datos iniciales, los 14 escenarios de aceptación y consultas de consumo.
 - Casos verificados: cancelación con 36 h (cargo `0`), cancelación con ~5 h (50 % de la tarifa de sala), rechazo por RN-08 y creación simultánea de dos reservas idénticas (una `201` y otra `409` con RN-01).
 
@@ -707,3 +707,4 @@ Para consultar el historial:
 ```bash
 git log --oneline --decorate
 ```
+

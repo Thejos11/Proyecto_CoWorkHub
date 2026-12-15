@@ -122,6 +122,13 @@
     function logout(showMessage = true) {
         state.token = null;
         state.user = null;
+        state.locations = [];
+        state.rooms = [];
+        state.equipments = [];
+        state.services = [];
+        state.plans = [];
+        state.members = [];
+        state.bookings = [];
         localStorage.removeItem(TOKEN_KEY);
         $("app-view").classList.add("hidden");
         $("login-view").classList.remove("hidden");
@@ -355,8 +362,13 @@
                 if (booking.status === "PENDING" && canManage(booking)) {
                     actions.push(`<button class="btn btn-sm btn-ghost" onclick="openAddService(${booking.id})">+ Servicio</button>`);
                 }
+                const canRemoveServices = booking.status === "PENDING" && canManage(booking);
                 const services = (booking.items || []).length
-                    ? booking.items.map((item) => `${esc(item.serviceName)} ×${item.quantity}`).join("<br>")
+                    ? booking.items.map((item) =>
+                        `${esc(item.serviceName)} ×${item.quantity}` +
+                        (canRemoveServices
+                            ? ` <button class="btn btn-sm btn-danger" title="Quitar servicio" onclick="removeService(${booking.id},${item.serviceId})">×</button>`
+                            : "")).join("<br>")
                     : "—";
                 return `
                     <tr>
@@ -500,6 +512,17 @@
             toast("Servicio agregado y costo recalculado");
             await renderBookings();
         }, "Agregar");
+    }
+
+    async function removeService(bookingId, serviceId) {
+        if (!confirm("¿Quitar este servicio de la reserva? Solo aplica en estado PENDING (RN-10).")) return;
+        try {
+            await api(`/api/reservas/${bookingId}/servicios/${serviceId}`, { method: "DELETE" });
+            toast("Servicio retirado y costo recalculado");
+            await renderBookings();
+        } catch (error) {
+            toast(error.message, "error");
+        }
     }
 
     // ------------------------------------------------------------- members
@@ -924,6 +947,7 @@
     Object.assign(window, {
         openBookingModal,
         openAddService,
+        removeService,
         confirmBooking,
         completeBooking,
         cancelBooking,

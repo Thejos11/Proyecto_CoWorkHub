@@ -155,7 +155,7 @@ public class BookingService {
 
     @Transactional
     public BookingDtos.Response addService(Long bookingId, BookingDtos.AddServiceRequest request) {
-        Booking booking = getEntity(bookingId);
+        Booking booking = getEntityForUpdate(bookingId);
         currentUser.requireSelfOrStaff(booking.getMember().getId());
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new BusinessRuleException("RN-10",
@@ -183,7 +183,7 @@ public class BookingService {
 
     @Transactional
     public BookingDtos.Response removeService(Long bookingId, Long serviceId) {
-        Booking booking = getEntity(bookingId);
+        Booking booking = getEntityForUpdate(bookingId);
         currentUser.requireSelfOrStaff(booking.getMember().getId());
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new BusinessRuleException("RN-10",
@@ -200,9 +200,14 @@ public class BookingService {
 
     @Transactional
     public BookingDtos.Response confirm(Long bookingId) {
-        Booking booking = getEntity(bookingId);
+        currentUser.requireStaff();
+        Booking booking = getEntityForUpdate(bookingId);
         if (booking.getStatus() != BookingStatus.PENDING) {
             throw new BusinessRuleException("RN-09", "Solo una reserva PENDING puede confirmarse");
+        }
+        if (booking.getStartTime().isBefore(LocalDateTime.now(clock))) {
+            throw new BusinessRuleException("RN-09",
+                    "No se puede confirmar una reserva cuya hora de inicio ya pasó");
         }
         booking.setStatus(BookingStatus.CONFIRMED);
         return ApiMapper.toBooking(bookingRepository.save(booking));
@@ -210,14 +215,14 @@ public class BookingService {
 
     @Transactional
     public BookingDtos.Response cancel(Long bookingId) {
-        Booking booking = getEntity(bookingId);
+        Booking booking = getEntityForUpdate(bookingId);
         currentUser.requireSelfOrStaff(booking.getMember().getId());
         if (booking.getStatus() != BookingStatus.PENDING && booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new BusinessRuleException("RN-09", "Solo se puede cancelar una reserva PENDING o CONFIRMED");
         }
 
         LocalDateTime now = LocalDateTime.now(clock);
-        if (!booking.getStartTime().isAfter(now.plusHours(2))) {
+        if (booking.getStartTime().isBefore(now.plusHours(2))) {
             throw new ValidationException("RN-08",
                     "No se puede cancelar con menos de 2 h de anticipación o si la reserva ya comenzó");
         }
@@ -233,12 +238,22 @@ public class BookingService {
 
     @Transactional
     public BookingDtos.Response complete(Long bookingId) {
-        Booking booking = getEntity(bookingId);
+        currentUser.requireStaff();
+        Booking booking = getEntityForUpdate(bookingId);
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new BusinessRuleException("RN-09", "Solo una reserva CONFIRMED puede completarse");
         }
+        if (booking.getEndTime().isAfter(LocalDateTime.now(clock))) {
+            throw new BusinessRuleException("RN-09",
+                    "Solo puede completarse una reserva que ya terminó");
+        }
         booking.setStatus(BookingStatus.COMPLETED);
         return ApiMapper.toBooking(bookingRepository.save(booking));
+    }
+
+    private Booking getEntityForUpdate(Long id) {
+        return bookingRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Reserva", id));
     }
 
     public Booking getEntity(Long id) {
@@ -253,7 +268,7 @@ public class BookingService {
             if (requestedMemberId == null) {
                 throw new IllegalArgumentException("memberId es obligatorio para ADMIN y RECEPTIONIST");
             }
-            return memberRepository.findById(requestedMemberId)
+            return memberRepository.findByIdForUpdate(requestedMemberId)
                     .orElseThrow(() -> new NotFoundException("Miembro", requestedMemberId));
         }
 
@@ -264,11 +279,16 @@ public class BookingService {
         if (requestedMemberId != null && !requestedMemberId.equals(selfId)) {
             throw new ForbiddenOperationException("Solo puede reservar a su propio nombre");
         }
-        return memberRepository.findById(selfId)
+        return memberRepository.findByIdForUpdate(selfId)
                 .orElseThrow(() -> new NotFoundException("Miembro", selfId));
     }
 
     private void validateTimes(LocalDateTime start, LocalDateTime end, LocalDateTime now) {
+        if (start.getSecond() != 0 || start.getNano() != 0
+                || end.getSecond() != 0 || end.getNano() != 0) {
+            throw new ValidationException("RN-02",
+                    "Las horas de inicio y fin deben expresarse en minutos exactos, sin segundos");
+        }
         if (!end.isAfter(start)) {
             throw new ValidationException("RN-02", "La hora de fin debe ser posterior a la de inicio");
         }
@@ -329,6 +349,7 @@ public class BookingService {
         List<Booking> bookings = bookingRepository.findConsumedInMonth(
                 memberId, BookingStatus.CANCELLED, from, to);
         return bookings.stream()
+                .filter(booking -> booking.getStartTime().isBefore(reference))
                 .map(booking -> costCalculator.durationHours(booking.getStartTime(), booking.getEndTime()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }

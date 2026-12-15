@@ -1,6 +1,7 @@
 package com.coworkhub.dto;
 
 import com.coworkhub.domain.RoomType;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 import java.time.LocalTime;
@@ -11,6 +12,7 @@ public final class AvailabilityDtos {
     private AvailabilityDtos() {
     }
 
+    @Schema(name = "AvailabilityResponse")
     public record Response(
             Long roomId,
             String roomName,

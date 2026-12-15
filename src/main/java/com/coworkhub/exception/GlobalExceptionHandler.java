@@ -9,6 +9,8 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -78,6 +80,19 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleBadBody(Exception ex) {
         return ResponseEntity.badRequest()
                 .body(ApiError.of("Datos faltantes o con formato inválido", "VALIDACION"));
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException ex) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.of("Falta el parámetro obligatorio: " + ex.getParameterName(), "VALIDACION"));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(ApiError.of("El método " + ex.getMethod() + " no está soportado para este recurso",
+                        "METODO_NO_PERMITIDO"));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

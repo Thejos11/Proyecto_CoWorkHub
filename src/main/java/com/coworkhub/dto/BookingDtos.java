@@ -1,6 +1,7 @@
 package com.coworkhub.dto;
 
 import com.coworkhub.domain.BookingStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -19,13 +20,14 @@ public final class BookingDtos {
             @NotNull @Min(1) Integer quantity) {
     }
 
+    @Schema(name = "BookingCreateRequest")
     public record CreateRequest(
             Long memberId,
             @NotNull Long roomId,
             @NotNull LocalDateTime startTime,
             @NotNull LocalDateTime endTime,
             @NotNull @Min(1) Integer attendees,
-            @Valid List<ServiceItemRequest> services) {
+            List<@Valid ServiceItemRequest> services) {
     }
 
     public record AddServiceRequest(
@@ -33,6 +35,7 @@ public final class BookingDtos {
             @NotNull @Min(1) Integer quantity) {
     }
 
+    @Schema(name = "BookingItemResponse")
     public record ItemResponse(
             Long serviceId,
             String serviceName,
@@ -41,6 +44,7 @@ public final class BookingDtos {
             BigDecimal subtotal) {
     }
 
+    @Schema(name = "BookingResponse")
     public record Response(
             Long id,
             Long memberId,

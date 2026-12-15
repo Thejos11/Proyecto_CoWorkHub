@@ -9,11 +9,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "booking_items")
+@Table(name = "booking_items", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_booking_service", columnNames = {"booking_id", "service_id"})})
 public class BookingItem {
 
     @Id

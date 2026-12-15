@@ -12,8 +12,12 @@ import com.coworkhub.repository.BookingRepository;
 import com.coworkhub.repository.EquipmentRepository;
 import com.coworkhub.repository.RoomRepository;
 import org.springframework.data.domain.Sort;
+import com.coworkhub.domain.BookingStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -26,15 +30,18 @@ public class RoomService {
     private final EquipmentRepository equipmentRepository;
     private final BookingRepository bookingRepository;
     private final LocationService locationService;
+    private final Clock clock;
 
     public RoomService(RoomRepository roomRepository,
                        EquipmentRepository equipmentRepository,
                        BookingRepository bookingRepository,
-                       LocationService locationService) {
+                       LocationService locationService,
+                       Clock clock) {
         this.roomRepository = roomRepository;
         this.equipmentRepository = equipmentRepository;
         this.bookingRepository = bookingRepository;
         this.locationService = locationService;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -78,8 +85,11 @@ public class RoomService {
     @Transactional
     public void delete(Long id) {
         Room room = getEntity(id);
-        if (bookingRepository.existsByRoomId(id)) {
-            throw new BusinessRuleException("RN-12", "No se puede eliminar una sala con reservas");
+        if (bookingRepository.existsActiveFutureByRoomId(id,
+                List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED),
+                LocalDateTime.now(clock))) {
+            throw new BusinessRuleException("RN-12",
+                    "No se puede eliminar una sala con reservas activas futuras");
         }
         roomRepository.delete(room);
     }

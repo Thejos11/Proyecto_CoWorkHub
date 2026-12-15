@@ -1,6 +1,7 @@
 package com.coworkhub.dto;
 
 import com.coworkhub.domain.MemberStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -13,6 +14,7 @@ public final class MemberDtos {
     private MemberDtos() {
     }
 
+    @Schema(name = "MemberCreateRequest")
     public record CreateRequest(
             @NotBlank @Size(max = 40) String documentNumber,
             @NotBlank @Size(max = 150) String fullName,
@@ -28,6 +30,7 @@ public final class MemberDtos {
             @NotNull Long planId) {
     }
 
+    @Schema(name = "MemberResponse")
     public record Response(
             Long id,
             String documentNumber,

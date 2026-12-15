@@ -206,7 +206,7 @@ class BookingServiceTest {
     @Test
     void cancelWithMoreThan24HoursHasNoFee() {
         Booking booking = confirmedBooking(NOW.plusHours(36));
-        when(bookingRepository.findById(10L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(booking));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         BookingDtos.Response response = service.cancel(10L);
@@ -218,7 +218,7 @@ class BookingServiceTest {
     @Test
     void cancelBetween24And2HoursChargesHalfOfRoomCost() {
         Booking booking = confirmedBooking(NOW.plusHours(5));
-        when(bookingRepository.findById(10L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(booking));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         BookingDtos.Response response = service.cancel(10L);
@@ -229,7 +229,7 @@ class BookingServiceTest {
     @Test
     void cancelWithLessThan2HoursIsRejectedWithRn08() {
         Booking booking = confirmedBooking(NOW.plusHours(1));
-        when(bookingRepository.findById(10L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(booking));
 
         ValidationException error = assertThrows(ValidationException.class, () -> service.cancel(10L));
 
@@ -240,7 +240,7 @@ class BookingServiceTest {
     void confirmingACancelledBookingIsRejectedWithRn09() {
         Booking booking = confirmedBooking(NOW.plusDays(2));
         booking.setStatus(BookingStatus.CANCELLED);
-        when(bookingRepository.findById(10L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(booking));
 
         BusinessRuleException error = assertThrows(BusinessRuleException.class, () -> service.confirm(10L));
 
@@ -249,17 +249,92 @@ class BookingServiceTest {
 
     @Test
     void memberCannotCancelAnotherMembersBooking() {
-        Booking booking = confirmedBooking(NOW.plusDays(2));
-        when(bookingRepository.findById(10L)).thenReturn(Optional.of(booking));
-        doThrow(new ForbiddenOperationException("Solo puede operar sobre sus propios datos"))
-                .when(currentUser).requireSelfOrStaff(2L);
+        // RN-13 con el CurrentUser REAL (no mockeado): ana es miembro 1 y la reserva es del miembro 2.
+        com.coworkhub.repository.UserAccountRepository accounts =
+                org.mockito.Mockito.mock(com.coworkhub.repository.UserAccountRepository.class);
+        Member ana = new Member();
+        ana.setId(1L);
+        com.coworkhub.domain.UserAccount account = new com.coworkhub.domain.UserAccount();
+        account.setUsername("ana");
+        account.setMember(ana);
+        when(accounts.findByUsername("ana")).thenReturn(Optional.of(account));
 
-        assertThrows(ForbiddenOperationException.class, () -> service.cancel(10L));
+        var realCurrentUser = new CurrentUser(accounts);
+        Clock clock = Clock.fixed(Instant.parse("2026-06-01T08:00:00Z"), ZoneOffset.UTC);
+        BookingService realService = new BookingService(bookingRepository, roomRepository,
+                memberRepository, additionalServiceService, realCurrentUser,
+                new BookingCostCalculator(), clock);
+
+        Booking booking = confirmedBooking(NOW.plusDays(2));
+        when(bookingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(booking));
+
+        var auth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                "ana", null, java.util.List.of(
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_MEMBER")));
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+        try {
+            assertThrows(ForbiddenOperationException.class, () -> realService.cancel(10L));
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void cancelExactlyAtTwoHoursNoticeIsAllowedWithHalfFee() {
+        Booking booking = confirmedBooking(NOW.plusHours(2));
+        when(bookingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BookingDtos.Response response = service.cancel(10L);
+
+        assertEquals(BookingStatus.CANCELLED, response.status());
+        assertEquals(new BigDecimal("50000.00"), response.cancellationFee());
+    }
+
+    @Test
+    void completingAFutureBookingIsRejectedWithRn09() {
+        Booking booking = confirmedBooking(NOW.plusDays(1));
+        when(bookingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(booking));
+
+        BusinessRuleException error = assertThrows(BusinessRuleException.class, () -> service.complete(10L));
+
+        assertEquals("RN-09", error.getCodigo());
+    }
+
+    @Test
+    void completingAPastBookingIsAllowed() {
+        Booking booking = confirmedBooking(NOW.minusHours(3));
+        when(bookingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(booking));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BookingDtos.Response response = service.complete(10L);
+
+        assertEquals(BookingStatus.COMPLETED, response.status());
+    }
+
+    @Test
+    void confirmingAPastPendingBookingIsRejectedWithRn09() {
+        Booking booking = confirmedBooking(NOW.minusHours(1));
+        booking.setStatus(BookingStatus.PENDING);
+        when(bookingRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(booking));
+
+        BusinessRuleException error = assertThrows(BusinessRuleException.class, () -> service.confirm(10L));
+
+        assertEquals("RN-09", error.getCodigo());
+    }
+
+    @Test
+    void rejectsTimesWithSecondsWithRn02() {
+        LocalDateTime start = NOW.plusDays(1).withHour(10).withSecond(30);
+        ValidationException error = assertThrows(ValidationException.class,
+                () -> service.create(request(start, 2, 1)));
+
+        assertEquals("RN-02", error.getCodigo());
     }
 
     private void mockHappyPath() {
         when(roomRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(room));
-        when(memberRepository.findById(2L)).thenReturn(Optional.of(member));
+        when(memberRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(member));
         when(bookingRepository.countOverlapping(eq(1L), anyCollection(), any(), any())).thenReturn(0L);
         when(bookingRepository.countActiveFuture(eq(2L), anyCollection(), any())).thenReturn(0L);
         when(bookingRepository.findConsumedInMonth(eq(2L), any(), any(), any())).thenReturn(List.of());

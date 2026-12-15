@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Date;
 
@@ -18,14 +19,19 @@ public class JwtService {
 
     private final SecretKey key;
     private final long expirationSeconds;
+    private final Clock clock;
 
-    public JwtService(JwtProperties properties) {
+    public JwtService(JwtProperties properties, Clock clock) {
+        if (properties.getSecret() == null || properties.getSecret().length() < 32) {
+            throw new IllegalStateException("app.jwt.secret debe tener al menos 32 caracteres");
+        }
         this.key = Keys.hmacShaKeyFor(properties.getSecret().getBytes(StandardCharsets.UTF_8));
         this.expirationSeconds = properties.getExpirationMinutes() * 60;
+        this.clock = clock;
     }
 
     public String generateToken(UserAccount account) {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         JwtBuilder builder = Jwts.builder()
                 .subject(account.getUsername())
                 .claim("role", account.getRole().name())

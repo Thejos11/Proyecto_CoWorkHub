@@ -45,12 +45,15 @@ public class AvailabilityService {
         LocalDateTime start = LocalDateTime.of(fecha, horaInicio);
         LocalDateTime end = LocalDateTime.of(fecha, horaFin);
 
+        java.util.Set<Long> busyRoomIds = new java.util.HashSet<>(
+                bookingRepository.findOverlappingRoomIds(ACTIVE_STATUSES, start, end));
+
         return roomRepository.findByActiveTrueOrderByNameAsc().stream()
                 .filter(room -> roomId == null || room.getId().equals(roomId))
                 .filter(room -> capacidadMinima == null || room.getCapacity() >= capacidadMinima)
                 .filter(room -> hasAllEquipments(room, equipamientoIds))
                 .filter(room -> isInsideOpeningHours(room, horaInicio, horaFin))
-                .filter(room -> bookingRepository.countOverlapping(room.getId(), ACTIVE_STATUSES, start, end) == 0)
+                .filter(room -> !busyRoomIds.contains(room.getId()))
                 .map(ApiMapper::toAvailability)
                 .toList();
     }

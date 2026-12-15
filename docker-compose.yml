@@ -1,0 +1,48 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: coworkhub-mysql
+    environment:
+      MYSQL_DATABASE: coworkhub
+      MYSQL_USER: coworkhub
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-coworkhub}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    ports:
+      - "3306:3306"
+    volumes:
+      - coworkhub-datos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+    networks:
+      - coworkhub-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: coworkhub-app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/coworkhub?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: coworkhub
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-coworkhub}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-coworkhub-clave-secreta-para-firmar-tokens-jwt-2026-proyecto-final}
+      APP_JWT_EXPIRATION_MINUTES: 60
+      SERVER_PORT: 8080
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
+    networks:
+      - coworkhub-network
+
+networks:
+  coworkhub-network:
+    driver: bridge
+
+volumes:
+  coworkhub-datos:

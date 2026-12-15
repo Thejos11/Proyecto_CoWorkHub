@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
@@ -38,6 +39,7 @@ public class MemberService {
     private final PasswordEncoder passwordEncoder;
     private final CurrentUser currentUser;
     private final BookingCostCalculator costCalculator;
+    private final Clock clock;
 
     public MemberService(MemberRepository memberRepository,
                          UserAccountRepository userAccountRepository,
@@ -45,7 +47,8 @@ public class MemberService {
                          PlanService planService,
                          PasswordEncoder passwordEncoder,
                          CurrentUser currentUser,
-                         BookingCostCalculator costCalculator) {
+                         BookingCostCalculator costCalculator,
+                         Clock clock) {
         this.memberRepository = memberRepository;
         this.userAccountRepository = userAccountRepository;
         this.bookingRepository = bookingRepository;
@@ -53,10 +56,12 @@ public class MemberService {
         this.passwordEncoder = passwordEncoder;
         this.currentUser = currentUser;
         this.costCalculator = costCalculator;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<MemberDtos.Response> findAll(String name, MemberStatus status) {
+        currentUser.requireStaff();
         String normalizedName = (name == null || name.isBlank()) ? null : name.trim();
         return memberRepository.search(normalizedName, status).stream()
                 .map(ApiMapper::toMember)
@@ -72,6 +77,7 @@ public class MemberService {
 
     @Transactional
     public MemberDtos.Response create(MemberDtos.CreateRequest request) {
+        currentUser.requireStaff();
         String document = request.documentNumber().trim();
         String email = request.email().trim();
         String username = request.username().trim();
@@ -109,6 +115,7 @@ public class MemberService {
 
     @Transactional
     public MemberDtos.Response update(Long id, MemberDtos.UpdateRequest request) {
+        currentUser.requireStaff();
         Member member = getEntity(id);
         String email = request.email().trim();
         if (memberRepository.existsByEmailIgnoreCaseAndIdNot(email, id)) {
@@ -123,6 +130,7 @@ public class MemberService {
 
     @Transactional
     public MemberDtos.Response suspend(Long id) {
+        currentUser.requireStaff();
         Member member = getEntity(id);
         member.setStatus(MemberStatus.SUSPENDED);
         return ApiMapper.toMember(memberRepository.save(member));
@@ -130,6 +138,7 @@ public class MemberService {
 
     @Transactional
     public MemberDtos.Response activate(Long id) {
+        currentUser.requireStaff();
         Member member = getEntity(id);
         member.setStatus(MemberStatus.ACTIVE);
         return ApiMapper.toMember(memberRepository.save(member));
@@ -137,9 +146,13 @@ public class MemberService {
 
     @Transactional
     public void delete(Long id) {
+        currentUser.requireStaff();
         Member member = getEntity(id);
-        if (bookingRepository.existsByMemberId(id)) {
-            throw new BusinessRuleException("RN-12", "No se puede eliminar un miembro con reservas");
+        if (bookingRepository.existsActiveFutureByMemberId(id,
+                java.util.List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED),
+                LocalDateTime.now(clock))) {
+            throw new BusinessRuleException("RN-12",
+                    "No se puede eliminar un miembro con reservas activas futuras");
         }
         UserAccount account = member.getUserAccount();
         if (account != null) {
@@ -164,22 +177,16 @@ public class MemberService {
                 .toList();
 
         MembershipPlan plan = member.getPlan();
-        BigDecimal pool = BigDecimal.valueOf(plan.getIncludedHoursPerMonth());
         BigDecimal used = BigDecimal.ZERO;
+        // Costo de sala ya calculado y congelado al crear cada reserva (RN-07):
+        // no recalcular con el plan/tarifa actuales, que pueden haber cambiado.
         BigDecimal excessCost = BigDecimal.ZERO;
-        BigDecimal factor = BigDecimal.ONE.subtract(
-                plan.getAverageDiscount().divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP));
 
         for (Booking booking : bookings) {
             BigDecimal hours = costCalculator.durationHours(booking.getStartTime(), booking.getEndTime());
             used = used.add(hours);
-            if (pool.compareTo(hours) >= 0) {
-                pool = pool.subtract(hours);
-            } else {
-                BigDecimal excess = hours.subtract(pool);
-                pool = BigDecimal.ZERO;
-                excessCost = excessCost.add(excess.multiply(booking.getRoom().getHourlyRate()).multiply(factor));
-            }
+            excessCost = excessCost.add(
+                    booking.getRoomCost() == null ? BigDecimal.ZERO : booking.getRoomCost());
         }
 
         BigDecimal included = BigDecimal.valueOf(plan.getIncludedHoursPerMonth());
